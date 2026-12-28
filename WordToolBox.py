@@ -31,11 +31,11 @@ class TextToolBox:
 			self.WordList.append(str(q))
 
 	def SearchWordFinder(self, buff, dic):
-		"""just search for the words in the search word list"""
+		"""Count each non-empty search term once per word containing it."""
 		for q in self.WordList:
 			if not (q in dic):
 				dic.update({q: 0})
-			if buff == q:
+			if q and q in buff:
 				dic[q]+=1
 		return dic
 	
