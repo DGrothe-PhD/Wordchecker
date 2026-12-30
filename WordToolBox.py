@@ -7,6 +7,23 @@ import os
 import sys
 import re
 
+#pylint: disable=R0903
+class AppStrings:
+	""" Texts to be displayed will be provided by this class."""
+
+	@staticmethod
+	def showHelp():
+		""" display help """
+		dht = "Display helping text.\n"
+		print("Usage:\n======\n\n","--help or /? :\n\t ", dht,
+		"Without console args:  Word statistics runs in normal mode.\n",
+		"--prog or /p :\n\t", " Word stats on Py scripts to collect \n","\t ",
+		"variable and obj.attribute names.\n",
+		"--search or /s :\n\t", "Search for user-defined search terms.\n")
+
+	printedLine = "\n"+"="*12+"\n"
+#pylint: enable=R0903
+
 class TextToolBox:
 	""" Filters word occurrences from texts, alphabetically"""
 	def __init__(self, list_of_files, file_out):
@@ -26,6 +43,7 @@ class TextToolBox:
 
 # @todo: make these work
 	def SetSearchWords(self, w, *wordseq):
+		""" provide search terms"""
 		self.WordList.append(str(w))
 		for q in wordseq:
 			self.WordList.append(str(q))
@@ -33,18 +51,20 @@ class TextToolBox:
 	def SearchWordFinder(self, buff, dic):
 		"""Count each non-empty search term once per word containing it."""
 		for q in self.WordList:
-			if not (q in dic):
+			if not q in dic:
 				dic.update({q: 0})
 			if q and q in buff:
 				dic[q]+=1
 		return dic
-	
+
 	#plan: to search for word sequences as 'John Doe' and 'Max Mustermann'
 	def SetAskWords(self):
+		""" user interface for search terms """
 		inc = True
 		while inc:
-			pathsw = input("Please enter a PATH to a file\n   wherein search words have been entered each in one line (or q for quitting): ")
-			if pathsw == "Q" or pathsw == "q":
+			pathsw = input("Please enter a PATH to a file\n   wherein search words " +
+			"have been entered each in one line (or q for quitting): ")
+			if pathsw in ("Q", "q"):
 				sys.exit()
 			filename = input("Please enter a filename: ")
 			SWF = os.path.join(pathsw, filename)
@@ -52,21 +72,21 @@ class TextToolBox:
 				inc = False
 			else:
 				print(f"File {SWF} does not exist.")
-		with open(SWF, "r+") as SWF_in:
+		with open(SWF, "r+", encoding="utf-8") as SWF_in:
 			for line in SWF_in:
 				q = line.rstrip()
 				if len(q)>0:
 					self.SetSearchWords(q)
 
-
 # ignore some punctuation for counting word occurences
-	def brush(self, y):
+# pylint: disable=unused-private-member
+	def __brush(self, y):
 		y=y.rstrip(",.;:!?")
 		y=y.lstrip("¿¡")
 		return y
-	
+# pylint: enable=unused-private-member
 
-	def GBR(self, tx):
+	def __GBR(self, tx):
 		a=[]
 		for x in tx[::-1]:
 			if x in self.__rbs:
@@ -74,8 +94,8 @@ class TextToolBox:
 			elif x.isalnum():
 				break
 		return a
-	
-	def GBL(self,tx):
+
+	def __GBL(self,tx):
 		a = []
 		for x in tx:
 			if x in self.__lbs:
@@ -83,13 +103,13 @@ class TextToolBox:
 			elif x.isalnum():
 				break
 		return a
-	
+
 	def CharSweeper(self, tx):
 		"""removes most of punctuation from words"""
 		#keep pairs of brackets and pairs of quotation marks in the same word
 		y=tx
-		atright= self.GBR(y)
-		atleft = self.GBL(y)
+		atright= self.__GBR(y)
+		atleft = self.__GBL(y)
 		sl="¿¡"
 		sr=",.;:!?"
 		for u in atleft:
@@ -117,7 +137,7 @@ class TextToolBox:
 
 	def WordFinder(self, q, dic):
 		"""If new word, put in list, else increment its counter"""
-		if not (q in dic):
+		if not q in dic:
 			dic.update({q: 1})
 		else:
 			dic[q]+=1
@@ -126,16 +146,14 @@ class TextToolBox:
 	def Initialize(self):
 		"""Write headline to file"""
 		with open(self.file_out, "w", encoding="utf_8") as fobj_vb:
-			bar = "\n"+"="*12+"\n"
-			fobj_vb.write("Result of word counting:\n"+bar)
+			fobj_vb.write("Result of word counting:\n" + AppStrings.printedLine)
 		self.i+=1
 		fobj_vb.close()
-	
+
 	def WriteSection(self, the_file):
 		"""Write section line to file"""
 		with open(self.file_out, "a", encoding="utf_8") as fobj_vb:
-			bar = "\n"+"="*12+"\n"
-			fobj_vb.write("\nFile: "+the_file+bar)
+			fobj_vb.write("\nFile: "+the_file + AppStrings.printedLine)
 			print(f"Reading file {the_file}.")
 			self.i+=1
 			fobj_vb.close()
@@ -179,9 +197,9 @@ class TextToolBox:
 		"""For counting words and expressions in programming scripts"""
 		with open(eing, "r+") as fobj_in:
 			for line in fobj_in:
-				pycommentfound = (line.find("#")>=0)
+				pycommentposition = line.find("#")
 				# @todo finding multiline comments
-				if pycommentfound:
+				if pycommentposition >= 0:
 					lineBeforeComment = line.split("#")
 					line = lineBeforeComment[0]
 					# is there a text before the # comment so store it
@@ -192,7 +210,7 @@ class TextToolBox:
 				woli = lz.split()
 				for w in woli: # count words in text
 					self.WordFinder(w, self.CountingWords)
-				if pycommentfound:
+				if pycommentposition >= 0:
 					# filter and split comment
 					lz = self.CharSweeperProgStyle(commentPart.rstrip())
 					woli = lz.split()
@@ -202,9 +220,10 @@ class TextToolBox:
 		fobj_in.close()
 
 	#next issue
-	def CollectDataWithRefSigns(self, x):
-		pass
-		
+	#def CollectDataWithRefSigns(self, x):
+	#	""" Doc string goes here. """
+	#	pass
+
 	def SetAlphList(self, dic):
 		"""Sort alphabetically"""
 		self.n_keys = len(dic)
@@ -226,7 +245,7 @@ class TextToolBox:
 		with open(self.file_out, "a", encoding="utf_8") as fobj_vb:
 			for q in self.alphlist:
 			#	for teil in [q]:
-				if (q in self.CountingWords):
+				if q in self.CountingWords:
 					fobj_vb.write(f"{q}\t{self.CountingWords[q]}\n")
 				else:
 					print(f"Something strange happened: {q} isn't found in CountingWords!")
@@ -236,30 +255,25 @@ class TextToolBox:
 				fobj_vb.write("\n__ Found comments with following words therein:__\n")
 				for q in self.kalphlist:
 			#		for teil in [q]:
-					if (q in self.KCountingWords):
+					if q in self.KCountingWords:
 						fobj_vb.write(f"{q}\t{self.KCountingWords[q]}\n")
 					else:
 						print(f"Something strange happened: {q} isn't found in CountingWords!")
 						break
-			fobj_vb.write(f"\nFile: {self.n_lins} lines ==> {self.n_wds} words (estimated), {self.n_ens} findings of {self.n_keys} different words.\n")
+			fobj_vb.write(f"\nFile: {self.n_lins} lines ==> {self.n_wds} words (estimated)," +
+			f" {self.n_ens} findings of {self.n_keys} different words.\n")
 		self.i+=1
 		fobj_vb.close()
 
-	def helping(self):
-		dht = "Display helping text.\n"
-		print("Usage:\n======\n\n","--help or /? :\n\t ",dht,
-		"no args  Word statistics in normal mode.\n",
-		"--prog or /p :\n\t", " Word stats on Py scripts to collect \n","\t ","variable and obj.attribute names.\n",
-		"--search or /s :\n\t", "Search for user-defined search terms.\n")
-
-	def Finish(self, x):
+	def __Finish(self, x):
 		print(f"Finished on {x}")
 		self.SetAlphList(self.CountingWords)
 		self.SaveData()
 		self.CleanUp()
 
 	def WordStatistics(self, opmode="textual"):
-		opmodelist = ["textual", "search", "programmer"]#"refsigns", 
+		""" Decide which mode and then collect the data. """
+		opmodelist = ["textual", "search", "programmer"]#"refsigns",
 		if opmode in opmodelist:
 			self.Initialize()
 			print(f"Word statistics in {opmode} mode.")
@@ -268,30 +282,30 @@ class TextToolBox:
 			for x in self.list_of_files:
 				self.WriteSection(x)
 				self.CollectData(x, False)
-				self.Finish(x)
+				self.__Finish(x)
 		# Search part
 		elif opmode == "search":
 			self.SetAskWords()
 			for x in self.list_of_files:
 				self.WriteSection(x)
 				self.CollectData(x, True)
-				self.Finish(x)
+				self.__Finish(x)
 		# Programmer part
 		elif opmode == "programmer":
 			for x in self.list_of_files:
 				self.WriteSection(x)
 				self.CollectDataWithPoint(x)
 				self.SetKAlphList(self.KCountingWords)
-				self.Finish(x)
+				self.__Finish(x)
 		# Refsigns part
-		elif opmode == "refsigns":
-			print("not ready yet")
-			'''for x in self.list_of_files:
-				self.WriteSection(x)
-				self.CollectDataWithRefSigns(x)
-				self.Finish()'''
+		#elif opmode == "refsigns":
+		#	print("not ready yet")
+		#	for x in self.list_of_files:
+		#		self.WriteSection(x)
+		#		self.CollectDataWithRefSigns(x)
+		#		self.__Finish()
 		# Helping part
 		elif opmode == "help":
-			self.helping()
+			AppStrings.showHelp()
 		else:
-			self.helping()
+			AppStrings.showHelp()
