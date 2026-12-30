@@ -1,6 +1,8 @@
 #!/usr/bin/python 3
 # -*- coding: utf-8 -*-
-''' Main script '''
+""" 
+Main script 
+"""
 import sys
 from fileutils import FileMenu
 from WordToolBox import TextToolBox
@@ -8,6 +10,7 @@ from WordToolBox import TextToolBox
 # Multiline comments in source files are 'counted as code' in programmer mode
 
 def main():
+	""" Main engine of Wordchecker app."""
 	onset=True
 	if len(sys.argv)>1:
 		if sys.argv[1] == "--help" or sys.argv[1] == "/?":
@@ -36,5 +39,6 @@ def main():
 	else:
 		ttb = TextToolBox("", "")
 		ttb.WordStatistics(omode)
+
 if __name__=="__main__":
-	main();
+	main()
