@@ -17,13 +17,21 @@ You can use the following command line arguments.
 | ------------- | ------------- |
 | --help  or /?    | Display usage options              |
 | --prog or /p     | Find words, commands and class objects in programming files |
-| --refs or /r     | (under construction) gather words together with reference signs, such as `cable (17)` |
+| --refs or /r     | Count words with reference signs and flag possible inconsistencies |
 | --search or /s   | Only search for user-specified search terms |
 
 Example:
 ```
 python WordOcc.py --search
 ```
+
+Run `python WordOcc.py --refs` to check references in each file separately.
+The checker reads a word followed by a number in parentheses, optionally with a
+letter suffix, as in `cable (17)` or `socket (3A)`. It also reads figure legends
+with a sign and a label separated by a tab, as in [Refsigns.txt](texte/Refsigns.txt).
+Matching is case-sensitive. Each word/sign pair has its own count. If the same
+word has different signs in one file, the report adds `[check reference sign]`
+to each affected row. Repeated uses of the same sign alone do not trigger a warning.
 
 ## Effect
 Typos and inconsistencies in the used terms in large files can be easilier found. Such as inconsistency regarding hyphen usage or using similar terms, such as "disc" and "disk", for the same object.

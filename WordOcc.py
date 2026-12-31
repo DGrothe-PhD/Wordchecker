@@ -19,8 +19,6 @@ def main():
 		elif sys.argv[1] == "--prog" or sys.argv[1] == "/p":
 			omode = "programmer"
 		elif sys.argv[1] == "--refs" or sys.argv[1] == "/r":
-			print("not ready yet") #open issue
-			onset = False #open issue
 			omode = "refsigns"
 		elif sys.argv[1] == "--search" or sys.argv[1] == "/s":
 			omode = "search"
