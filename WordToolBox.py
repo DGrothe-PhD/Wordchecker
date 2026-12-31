@@ -6,6 +6,55 @@
 import os
 import sys
 import re
+from collections import Counter, defaultdict
+
+_SIGN = r"[0-9]+[A-Za-z]*"
+_INLINE_REFERENCE = re.compile(rf"(?<!\S)(\S+?)\s*\(({_SIGN})\)(?=$|[\s,.;:!?])")
+_LEGEND_ENTRY = re.compile(rf"({_SIGN})\t+(.+)")
+
+
+def _reference_pairs(line):
+    """Yield (label, sign) pairs from prose or a tab-separated figure legend."""
+    legend = _LEGEND_ENTRY.fullmatch(line.strip())
+    if legend:
+        sign, label = legend.groups()
+        # A legend may have an explanatory note after the label.
+        yield label.partition(" (")[0].strip(), sign
+    else:
+        yield from _INLINE_REFERENCE.findall(line)
+
+
+def _count_reference_signs(source, clean_word):
+    """Keep a separate counter for the signs attached to each word."""
+    references = defaultdict(Counter)
+    lines = words = 0
+    with open(source, encoding="utf-8-sig") as text:
+        for line in text:
+            lines += 1
+            words += len(line.split())
+            for label, sign in _reference_pairs(line):
+                word = clean_word(label)
+                if any(char.isalpha() for char in word):
+                    references[word][sign] += 1
+    return references, lines, words
+
+
+def _write_reference_signs(source, destination, clean_word):
+    """Flag conflicting signs independently for each source file."""
+    references, lines, words = _count_reference_signs(source, clean_word)
+    findings = pairs = 0
+    with open(destination, "a", encoding="utf-8") as report:
+        for word, signs in sorted(references.items()):
+            note = "\t[check reference sign]" if len(signs) > 1 else ""
+            for sign, count in sorted(signs.items()):
+                report.write(f"{word} ({sign})\t{count}{note}\n")
+                findings += count
+                pairs += 1
+        report.write(
+            f"\nFile: {lines} lines ==> {words} words (estimated),"
+            f" {findings} findings of {pairs} different word/sign pairs.\n"
+        )
+
 
 #pylint: disable=R0903
 class AppStrings:
@@ -19,6 +68,7 @@ class AppStrings:
 		"Without console args:  Word statistics runs in normal mode.\n",
 		"--prog or /p :\n\t", " Word stats on Py scripts to collect \n","\t ",
 		"variable and obj.attribute names.\n",
+		"--refs or /r :\n\t", "Count reference signs and flag inconsistent usage.\n",
 		"--search or /s :\n\t", "Search for user-defined search terms.\n")
 
 	printedLine = "\n"+"="*12+"\n"
@@ -219,11 +269,6 @@ class TextToolBox:
 		self.i+=1
 		fobj_in.close()
 
-	#next issue
-	#def CollectDataWithRefSigns(self, x):
-	#	""" Doc string goes here. """
-	#	pass
-
 	def SetAlphList(self, dic):
 		"""Sort alphabetically"""
 		self.n_keys = len(dic)
@@ -273,7 +318,7 @@ class TextToolBox:
 
 	def WordStatistics(self, opmode="textual"):
 		""" Decide which mode and then collect the data. """
-		opmodelist = ["textual", "search", "programmer"]#"refsigns",
+		opmodelist = ["textual", "search", "programmer", "refsigns"]
 		if opmode in opmodelist:
 			self.Initialize()
 			print(f"Word statistics in {opmode} mode.")
@@ -298,14 +343,9 @@ class TextToolBox:
 				self.SetKAlphList(self.KCountingWords)
 				self.__Finish(x)
 		# Refsigns part
-		#elif opmode == "refsigns":
-		#	print("not ready yet")
-		#	for x in self.list_of_files:
-		#		self.WriteSection(x)
-		#		self.CollectDataWithRefSigns(x)
-		#		self.__Finish()
-		# Helping part
-		elif opmode == "help":
-			AppStrings.showHelp()
+		elif opmode == "refsigns":
+			for x in self.list_of_files:
+				self.WriteSection(x)
+				_write_reference_signs(x, self.file_out, self.CharSweeper)
 		else:
 			AppStrings.showHelp()
