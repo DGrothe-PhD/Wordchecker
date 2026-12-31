@@ -5,7 +5,6 @@
 '''
 import os
 import sys
-import re
 
 #pylint: disable=R0903
 class AppStrings:
@@ -24,22 +23,81 @@ class AppStrings:
 	printedLine = "\n"+"="*12+"\n"
 #pylint: enable=R0903
 
-class TextToolBox:
-	""" Filters word occurrences from texts, alphabetically"""
-	def __init__(self, list_of_files, file_out):
-		self.i=0
-		self.list_of_files = list_of_files
-		self.file_out = file_out
-		self.__thebom='\xef\xbb\xbf'
-		self.__brackets = {"(":")", "[":"]", "{":"}", "\"":"\"", "„":"“", "«":"»", "»":"«"}
-		self.__lbs = list(self.__brackets.keys())
-		self.__rbs = list(self.__brackets.values())
-		self.WordList = []
-		self.KWordList = [] # for comments in codes
+class TextStats:
+	"""Tracks line, word, and key counts for a processed file."""
+	def __init__(self):
+		self.i = 0
+		self.n_lins = 0
+		self.n_wds = 0
+		self.n_keys = 0
+		self.n_ens = 0
+
+	def reset(self):
+		"""Reset per-file line and word counters."""
+		self.n_lins = 0
+		self.n_wds = 0
+		self.n_keys = 0
+		self.n_ens = 0
+
+	def format_summary(self):
+		"""Return the formatted summary line for the current file."""
+		return (
+			f"\nFile: {self.n_lins} lines ==> {self.n_wds} words (estimated),"
+			f" {self.n_ens} findings of {self.n_keys} different words.\n"
+		)
+
+
+class WordLists:
+	"""Holds word search lists and sorted output key buffers."""
+	def __init__(self):
+		self.search_words = []
+		self.comment_words = []
 		self.alphlist = []
 		self.kalphlist = []
+
+	def clear(self):
+		"""Reset sorted key buffers."""
+		self.alphlist = []
+		self.kalphlist = []
+
+	@staticmethod
+	def sort_keys(dic, target):
+		"""Populate and sort target list with keys from dic."""
+		for q in dic.keys():
+			target.append(q)
+		target.sort()
+		return target
+
+
+class TextToolBox:
+	""" Filters word occurrences from texts, alphabetically"""
+	__thebom = '\xef\xbb\xbf'
+	__brackets = {"(":")", "[":"]", "{":"}", "\"":"\"", "„":"“", "«":"»", "»":"«"}
+	__lbs = list(__brackets.keys())
+	__rbs = list(__brackets.values())
+
+	def __init__(self, list_of_files, file_out):
+		self.list_of_files = list_of_files
+		self.file_out = file_out
 		self.CountingWords = {}
 		self.KCountingWords = {}
+		self._lists = WordLists()
+		self._stats = TextStats()
+
+	@property
+	def WordList(self):
+		"""Search words registered for search mode."""
+		return self._lists.search_words
+
+	@property
+	def alphlist(self):
+		"""Sorted word keys for the current file."""
+		return self._lists.alphlist
+
+	@property
+	def kalphlist(self):
+		"""Sorted comment word keys for the current file."""
+		return self._lists.kalphlist
 
 # @todo: make these work
 	def SetSearchWords(self, w, *wordseq):
@@ -147,7 +205,7 @@ class TextToolBox:
 		"""Write headline to file"""
 		with open(self.file_out, "w", encoding="utf_8") as fobj_vb:
 			fobj_vb.write("Result of word counting:\n" + AppStrings.printedLine)
-		self.i+=1
+		self._stats.i+=1
 		fobj_vb.close()
 
 	def WriteSection(self, the_file):
@@ -155,24 +213,24 @@ class TextToolBox:
 		with open(self.file_out, "a", encoding="utf_8") as fobj_vb:
 			fobj_vb.write("\nFile: "+the_file + AppStrings.printedLine)
 			print(f"Reading file {the_file}.")
-			self.i+=1
+			self._stats.i+=1
 			fobj_vb.close()
 
 	def CleanUp(self):
 		"""Reset the buffer variables"""
-		self.alphlist = []
-		self.kalphlist = []
+		self._lists.clear()
+		self._stats.reset()
 		self.CountingWords.clear()
 		self.KCountingWords.clear()
 
 	def CollectData(self, eing, OnlySearchWords=False):
 		"""Read file line by line and register the words in CountingWords dictionnary"""
-		with open(eing, "r+") as fobj_in:
-			self.n_lins = 0
-			self.n_wds = 0
+		with open(eing, "r+", encoding="utf-8") as fobj_in:
+			self._stats.n_lins = 0
+			self._stats.n_wds = 0
 			for line in fobj_in:
 				zl = line.rstrip()
-				self.n_lins+=1
+				self._stats.n_lins+=1
 				# if there's a BOM then ignore it
 				if zl.find(self.__thebom)==0:
 					zl = zl[3:]
@@ -182,7 +240,7 @@ class TextToolBox:
 				# Word occurrence algorithm
 				wo = zl.split()
 				linebuff=[]
-				self.n_wds+=len(wo)
+				self._stats.n_wds+=len(wo)
 				for w in wo:
 					linebuff.append(self.CharSweeper(w))
 				for w in linebuff:
@@ -190,12 +248,12 @@ class TextToolBox:
 						self.SearchWordFinder(w, self.CountingWords)
 					else:
 						self.WordFinder(w, self.CountingWords)
-		self.i+=1
+		self._stats.i+=1
 		fobj_in.close()
 
 	def CollectDataWithPoint(self, eing):
 		"""For counting words and expressions in programming scripts"""
-		with open(eing, "r+") as fobj_in:
+		with open(eing, "r+", encoding="utf-8") as fobj_in:
 			for line in fobj_in:
 				pycommentposition = line.find("#")
 				# @todo finding multiline comments
@@ -216,7 +274,7 @@ class TextToolBox:
 					woli = lz.split()
 					for w in woli:
 						self.WordFinder(w, self.KCountingWords)
-		self.i+=1
+		self._stats.i+=1
 		fobj_in.close()
 
 	#next issue
@@ -226,19 +284,13 @@ class TextToolBox:
 
 	def SetAlphList(self, dic):
 		"""Sort alphabetically"""
-		self.n_keys = len(dic)
-		self.n_ens=sum(dic.values())
-		for q in dic.keys():
-			self.alphlist.append(q)
-		self.alphlist.sort()
-		return self.alphlist
+		self._stats.n_keys = len(dic)
+		self._stats.n_ens=sum(dic.values())
+		return WordLists.sort_keys(dic, self._lists.alphlist)
 
 	def SetKAlphList(self, dic):
 		"""Sort comment words alphabetically"""
-		for q in dic.keys():
-			self.kalphlist.append(q)
-		self.kalphlist.sort()
-		return self.kalphlist
+		return WordLists.sort_keys(dic, self._lists.kalphlist)
 
 	def SaveData(self):
 		"""Save data in output file"""
@@ -260,9 +312,8 @@ class TextToolBox:
 					else:
 						print(f"Something strange happened: {q} isn't found in CountingWords!")
 						break
-			fobj_vb.write(f"\nFile: {self.n_lins} lines ==> {self.n_wds} words (estimated)," +
-			f" {self.n_ens} findings of {self.n_keys} different words.\n")
-		self.i+=1
+			fobj_vb.write(self._stats.format_summary())
+		self._stats.i+=1
 		fobj_vb.close()
 
 	def __Finish(self, x):
